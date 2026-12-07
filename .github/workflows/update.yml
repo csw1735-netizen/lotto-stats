@@ -1,0 +1,33 @@
+name: Update lotto data
+
+on:
+  schedule:
+    # 추첨은 토요일 20:35 KST. 일요일 09:00 KST(00:00 UTC)에 갱신하고, 실패 대비로 월요일에 한 번 더.
+    - cron: "0 0 * * 0"
+    - cron: "0 0 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch new draws and recompute
+        run: python scripts/update.py
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- data/draws.csv; then
+            echo "새 회차 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git commit -m "Update lotto data: $(python -c "import json;print(json.load(open('data/lotto.json'))['latestRound'])")회"
+          git push

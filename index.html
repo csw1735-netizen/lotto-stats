@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 번호 통계</title>
+<meta name="description" content="매주 자동 갱신되는 로또 6/45 출현 번호 통계: 전체·최근 3개월 최다/최소 출현 번호와 지난주 당첨번호">
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1c1f24; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #2563eb; --bar: #94a3b8; --bar-hi: #2563eb; --bar-lo: #f97316;
+  --b1: #fbc400; --b2: #69c8f2; --b3: #ff7272; --b4: #aaaaaa; --b5: #b0d840;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --card: #1b1f26; --text: #e8eaed; --muted: #9aa3ae; --line: #2c323b;
+    --accent: #60a5fa; --bar: #4b5563; --bar-hi: #60a5fa; --bar-lo: #fb923c;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  line-height: 1.5;
+}
+main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+header p { margin: 0; color: var(--muted); font-size: .92rem; }
+.cards { display: grid; gap: 12px; margin-top: 24px; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+}
+.card h2 { font-size: 1.05rem; margin: 0; }
+.card .desc { color: var(--muted); font-size: .85rem; margin: 2px 0 12px; }
+.balls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.ball-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ball {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 1.05rem; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  box-shadow: inset -3px -4px 6px rgba(0,0,0,.15);
+}
+.c1 { background: var(--b1); } .c2 { background: var(--b2); } .c3 { background: var(--b3); }
+.c4 { background: var(--b4); } .c5 { background: var(--b5); }
+.cnt { font-size: .72rem; color: var(--muted); }
+.plus { align-self: center; color: var(--muted); font-weight: 700; padding: 0 2px; height: 44px; display: grid; place-items: center; }
+.latest { border-color: var(--accent); }
+section.freq { margin-top: 32px; }
+.freq-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.freq-head h2 { font-size: 1.1rem; margin: 0; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.tabs button {
+  border: 0; background: transparent; color: var(--muted); padding: 6px 14px; font: inherit; font-size: .85rem; cursor: pointer;
+}
+.tabs button.on { background: var(--accent); color: #fff; }
+.chart { margin-top: 12px; display: grid; grid-template-columns: repeat(45, 1fr); gap: 2px; align-items: end; height: 180px; }
+.chart .col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.chart .bar { background: var(--bar); border-radius: 2px 2px 0 0; min-height: 1px; }
+.chart .bar.hi { background: var(--bar-hi); } .chart .bar.lo { background: var(--bar-lo); }
+.axis { display: grid; grid-template-columns: repeat(45, 1fr); gap: 2px; font-size: .6rem; color: var(--muted); text-align: center; margin-top: 4px; }
+.legend { font-size: .8rem; color: var(--muted); margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.tip { font-size: .85rem; color: var(--text); min-height: 1.4em; margin-top: 6px; }
+footer { margin-top: 32px; font-size: .8rem; color: var(--muted); }
+.error { color: var(--b3); }
+@media (max-width: 480px) {
+  .ball { width: 38px; height: 38px; font-size: .95rem; }
+  .plus { height: 38px; }
+  .axis span:nth-child(odd):not(:first-child) { visibility: hidden; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>로또 6/45 번호 통계</h1>
+    <p id="meta">불러오는 중…</p>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <section class="freq">
+    <div class="freq-head">
+      <h2>번호별 출현 횟수</h2>
+      <div class="tabs" role="tablist">
+        <button class="on" data-k="total" role="tab">전체</button>
+        <button data-k="recent" role="tab">최근 3개월</button>
+      </div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="axis" id="axis"></div>
+    <div class="tip" id="tip">막대에 마우스를 올리거나 눌러 보세요.</div>
+    <div class="legend">
+      <span><i style="background:var(--bar-hi)"></i>최다 6개</span>
+      <span><i style="background:var(--bar-lo)"></i>최소 6개</span>
+    </div>
+  </section>
+
+  <footer>
+    보너스 번호는 통계에서 제외했습니다. 출현 횟수가 같으면 전체 누적 횟수, 그다음 작은 번호 순으로 골랐습니다.<br>
+    로또는 매 회 독립적인 무작위 추첨이라 과거 통계로 당첨 확률이 달라지지 않습니다. 재미로만 참고하세요.<br>
+    데이터: 동행복권 공개 당첨번호 · 매주 일요일 자동 갱신
+  </footer>
+</main>
+
+<script>
+const color = n => n <= 10 ? "c1" : n <= 20 ? "c2" : n <= 30 ? "c3" : n <= 40 ? "c4" : "c5";
+const ball = n => `<div class="ball ${color(n)}">${n}</div>`;
+
+function render(d) {
+  document.getElementById("meta").textContent =
+    `${d.latestRound}회 (${d.latestDate}) 기준 · 총 ${d.totalDraws.toLocaleString()}회 · 최근 3개월 = ${d.recent.from}~${d.recent.to}회 · 갱신 ${d.updatedAt}`;
+
+  document.getElementById("cards").innerHTML = d.combos.map((c, i) => {
+    const isLatest = i === d.combos.length - 1;
+    const balls = c.numbers.map((n, j) =>
+      `<div class="ball-wrap">${ball(n)}${c.counts ? `<span class="cnt">${c.counts[j]}회</span>` : ""}</div>`).join("");
+    const bonus = c.bonus ? `<span class="plus">+</span><div class="ball-wrap">${ball(c.bonus)}<span class="cnt">보너스</span></div>` : "";
+    return `<article class="card${isLatest ? " latest" : ""}">
+      <h2>${c.title}</h2><p class="desc">${c.desc}</p>
+      <div class="balls">${balls}${bonus}</div></article>`;
+  }).join("");
+
+  document.getElementById("axis").innerHTML =
+    Array.from({length: 45}, (_, i) => `<span>${i + 1}</span>`).join("");
+
+  const tip = document.getElementById("tip");
+  const draw = key => {
+    const vals = d.frequency[key];
+    const max = Math.max(...vals) || 1;
+    const hi = new Set(d.combos[key === "total" ? 0 : 2].numbers);
+    const lo = new Set(d.combos[key === "total" ? 1 : 3].numbers);
+    const label = key === "total" ? "전체" : "최근 3개월";
+    document.getElementById("chart").innerHTML = vals.map((v, i) => {
+      const n = i + 1, cls = hi.has(n) ? "hi" : lo.has(n) ? "lo" : "";
+      return `<div class="col" data-n="${n}" data-v="${v}" title="${n}번: ${v}회">
+        <div class="bar ${cls}" style="height:${(v / max) * 100}%"></div></div>`;
+    }).join("");
+    document.querySelectorAll(".chart .col").forEach(el => {
+      const show = () => tip.textContent = `${label} · ${el.dataset.n}번: ${el.dataset.v}회`;
+      el.addEventListener("mouseenter", show);
+      el.addEventListener("click", show);
+    });
+  };
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    draw(b.dataset.k);
+  }));
+  draw("total");
+}
+
+fetch("data/lotto.json", {cache: "no-store"})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(render)
+  .catch(e => {
+    document.getElementById("meta").innerHTML = `<span class="error">데이터를 불러오지 못했습니다 (${e.message}).</span>`;
+  });
+</script>
+</body>
+</html>
