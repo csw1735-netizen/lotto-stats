@@ -2,7 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="9×9 만다라트로 목표를 세우고 계획과 달성률을 관리하는 앱">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="만다라트">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>만다라트</title>
 <style>
   :root{
@@ -16,7 +25,9 @@
   button,input,textarea,select{font:inherit;color:inherit}
   button{cursor:pointer}
 
-  header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+  header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+  #installBtn{display:none}
+  #installBtn.show{display:inline-block}
   .bar{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .brand{font-weight:800;font-size:18px;letter-spacing:-.3px;margin-right:4px}
   select,.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px}
@@ -197,6 +208,7 @@
     <select id="yearSel" aria-label="연도 선택"></select>
     <button class="btn" id="newYearBtn">+ 새 연도</button>
     <span class="spacer"></span>
+    <button class="btn primary" id="installBtn">⤓ 앱 설치</button>
     <div class="menu" id="menu">
       <button class="btn" id="menuBtn">더보기 ▾</button>
       <div class="menu-list">
@@ -309,6 +321,18 @@
         <button type="button" class="btn primary" id="pasteApply">적용</button>
       </span>
     </div>
+  </form>
+</dialog>
+
+<dialog id="iosDlg">
+  <form method="dialog" class="dlg">
+    <h4>홈 화면에 앱 추가하기</h4>
+    <div class="note" style="font-size:14px;color:var(--ink)">
+      1. Safari 아래쪽의 <b>공유 버튼</b>(□↑)을 누르세요.<br>
+      2. <b>홈 화면에 추가</b>를 누르세요.<br>
+      3. 오른쪽 위 <b>추가</b>를 누르면 끝이에요.
+    </div>
+    <div class="actions"><span></span><button class="btn primary">확인</button></div>
   </form>
 </dialog>
 
@@ -780,6 +804,22 @@ $('#pasteApply').onclick = ()=>{
   if(rows.length<9 || rows.slice(0,9).some(r=>r.length<9)) return alert(`9×9 칸이 필요해요. 지금은 ${rows.length}줄이에요.\n시트에서 만다라트 81칸 전체를 선택해 복사해 주세요.`);
   Y().cells = cellsFromRows(rows.slice(0,9).map(r=>r.slice(0,9)));
   $('#pasteDlg').close(); save(); renderAll(); toast('시트 내용을 가져왔어요');
+};
+
+/* ================= install (PWA) ================= */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+let installEvt = null;
+const installBtn = $('#installBtn');
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); installEvt = e; if(!standalone) installBtn.classList.add('show'); });
+window.addEventListener('appinstalled', ()=>{ installBtn.classList.remove('show'); toast('앱을 설치했어요'); });
+if(isIOS && !standalone && location.protocol.startsWith('http')) installBtn.classList.add('show');
+installBtn.onclick = async ()=>{
+  if(installEvt){ installEvt.prompt(); const r = await installEvt.userChoice; if(r.outcome==='accepted') installBtn.classList.remove('show'); installEvt=null; }
+  else if(isIOS) $('#iosDlg').showModal();
 };
 
 /* ================= boot ================= */
