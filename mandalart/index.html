@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>만다라트</title>
+<style>
+  :root{
+    --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff;
+    --prog:#fff3a0; --prog-ink:#5c4b00; --done:#8c8c8c; --goal:#1f2328;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:14px}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+
+  header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+  .bar{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .brand{font-weight:800;font-size:18px;letter-spacing:-.3px;margin-right:4px}
+  select,.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px}
+  .btn:hover{background:#f3f4f6}
+  .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .spacer{flex:1}
+  .menu{position:relative}
+  .menu-list{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:4px;min-width:190px;display:none;z-index:30}
+  .menu.open .menu-list{display:block}
+  .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px}
+  .menu-list button:hover{background:#f3f4f6}
+  nav.tabs{max-width:1100px;margin:0 auto;padding:0 16px;display:flex;gap:4px}
+  nav.tabs button{border:0;background:none;padding:10px 12px;border-bottom:2px solid transparent;color:var(--muted);font-weight:600}
+  nav.tabs button.on{color:var(--ink);border-color:var(--ink)}
+
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  section.view{display:none}
+  section.view.on{display:block}
+
+  .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .legend{display:flex;gap:10px;color:var(--muted);font-size:12px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid #0001}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:none;padding:6px 10px}
+  .seg button.on{background:var(--ink);color:#fff}
+  .overall{font-size:13px;color:var(--muted)}
+  .overall b{color:var(--ink)}
+  .meter{display:inline-block;width:120px;height:6px;background:#e5e7eb;border-radius:4px;vertical-align:middle;margin-left:6px;overflow:hidden}
+  .meter>span{display:block;height:100%;background:var(--ink)}
+
+  /* ---------- mandalart grid ---------- */
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;max-width:960px;margin:0 auto}
+  .block{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border-radius:8px}
+  .cell{position:relative;aspect-ratio:1/1;border-radius:5px;background:#fff;padding:4px;
+    display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+    font-size:clamp(9px,1.15vw,12.5px);line-height:1.25;white-space:pre-line;word-break:keep-all;
+    border:1px solid #0000000d;cursor:pointer;transition:transform .08s, box-shadow .08s}
+  .cell:hover{box-shadow:0 0 0 2px #1f232833;z-index:1}
+  .cell.sm{font-size:clamp(8px,1vw,11px)}
+  .cell.xs{font-size:clamp(7px,.9vw,10px)}
+  .cell .txt{outline:none;width:100%;max-height:100%;overflow:hidden;white-space:pre-wrap;cursor:text}
+  .cell .txt:empty::before{content:attr(data-ph);color:#c0c4cc;font-weight:400}
+  .cell.goal .txt:empty::before{color:#ffffff88}
+  .cell:focus-within{box-shadow:0 0 0 2px var(--ink);z-index:2}
+  .cell:focus-within .txt{overflow:auto}
+  .cell .tools{position:absolute;top:2px;left:2px;display:flex;gap:2px;opacity:0;transition:opacity .1s}
+  .cell:hover .tools,.cell:focus-within .tools,.board.single .cell .tools{opacity:1}
+  .cell .tool{border:0;border-radius:4px;background:#ffffffd9;color:#555;font-size:10px;line-height:1;padding:3px 4px;box-shadow:0 0 0 1px #0000001a}
+  .cell .tool.st{color:#c5cad3}
+  .cell.s1 .tool.st{color:#d4b200}
+  .cell.s2 .tool.st{color:#6b6b6b}
+  .board.single .cell .tool{font-size:13px;padding:5px 7px}
+  .cell.theme{font-weight:800}
+  .cell.goal{background:var(--goal);color:#fff;font-weight:800;font-size:clamp(10px,1.35vw,15px)}
+  .cell.s1{background:var(--prog);color:var(--prog-ink)}
+  .cell.s2{background:var(--done);color:#fff}
+  .cell.s2::after{content:"✓";position:absolute;top:2px;right:4px;font-size:10px;opacity:.9}
+  .cell .pbar{position:absolute;left:4px;right:4px;bottom:3px;height:3px;background:#0000001a;border-radius:2px;overflow:hidden}
+  .cell .pbar span{display:block;height:100%;background:#1f2328aa}
+  .cell .badge{position:absolute;bottom:2px;right:4px;font-size:9px;font-weight:600;opacity:.65}
+  .goal .badge{opacity:.8}
+
+  .block-chips{display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .block-chips button{border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:#fff;font-size:13px}
+  .block-chips button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+  .board.single{grid-template-columns:1fr;max-width:520px}
+  .board.single .block{display:none}
+  .board.single .block.sel{display:grid;gap:4px;padding:4px}
+  .board.single .cell{font-size:14px;padding:8px}
+  .board.single .cell.goal{font-size:17px}
+  .board.single .cell .badge{font-size:11px}
+  .hint{color:var(--muted);font-size:12px;text-align:center;margin-top:10px}
+
+  /* ---------- plans ---------- */
+  h2{font-size:16px;margin:22px 0 10px}
+  h2:first-child{margin-top:4px}
+  .cards{display:grid;gap:10px}
+  .cards.q{grid-template-columns:repeat(4,1fr)}
+  .cards.m{grid-template-columns:repeat(6,1fr)}
+  .cards.w{grid-template-columns:repeat(7,1fr)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-width:0}
+  .card.now{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .card h3{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;color:var(--ink)}
+  .card h3 small{color:var(--muted);font-weight:500}
+  .items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+  .items li{display:flex;align-items:flex-start;gap:6px;padding:3px 4px;border-radius:6px}
+  .items li:hover{background:#f6f7f9}
+  .items li.s1{background:#fff8c4}
+  .items li.s2 .txt{color:#9ca3af;text-decoration:line-through}
+  .dot{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid #c5cad3;background:#fff;padding:0}
+  .dot.s1{border-color:#d4b200;background:radial-gradient(circle,#f5cf00 45%,#fff 50%)}
+  .dot.s2{border-color:var(--done);background:var(--done)}
+  .items .txt{flex:1;min-width:0;min-height:1.4em;field-sizing:content;border:0;background:none;padding:0;font-size:13px;line-height:1.4;resize:none;outline:none;overflow:hidden}
+  .items .del{flex:none;border:0;background:none;color:#c0c4cc;padding:0 2px;visibility:hidden}
+  .items li:hover .del{visibility:visible}
+  .add{width:100%;border:1px dashed var(--line);border-radius:6px;padding:4px 6px;margin-top:6px;font-size:12.5px;background:#fff}
+  .add:focus{outline:none;border-color:#9ca3af;border-style:solid}
+  .weeknav{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .weeknav strong{min-width:170px;text-align:center}
+  .card.today{border-color:#d4b200;box-shadow:inset 0 0 0 1px #d4b200}
+
+  /* ---------- list view ---------- */
+  .summary{display:grid;grid-template-columns:180px 1fr;gap:16px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;align-items:center}
+  .sum-label{color:var(--muted);font-size:12.5px}
+  .sum-num{font-size:44px;font-weight:800;letter-spacing:-1px}
+  .sum-bars{display:grid;gap:6px}
+  .sum-row{display:grid;grid-template-columns:88px 1fr 44px;gap:8px;align-items:center;font-size:12.5px}
+  .sum-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .sum-track{height:8px;background:#eef0f3;border-radius:5px;overflow:hidden}
+  .sum-track span{display:block;height:100%;border-radius:5px}
+  .sum-pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  @media (max-width:520px){ .summary{grid-template-columns:1fr} .sum-num{font-size:36px} }
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .chips button{border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:#fff}
+  .chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .group{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .group-h{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:800}
+  .group-h small{font-weight:600;opacity:.7}
+  .group ul{list-style:none;margin:0;padding:6px}
+  .group li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px;cursor:pointer}
+  .group li:hover{background:#f6f7f9}
+  .group li .t{flex:1;white-space:pre-line;font-size:13px;line-height:1.35}
+  .group li.s2 .t{color:#9ca3af;text-decoration:line-through}
+  .group li .mini{width:56px;height:5px;background:#e5e7eb;border-radius:3px;overflow:hidden;flex:none}
+  .group li .mini span{display:block;height:100%;background:var(--ink)}
+  .group li .frac{font-size:11px;color:var(--muted);flex:none;min-width:44px;text-align:right}
+  .group .none{color:var(--muted);font-size:12.5px;padding:8px}
+
+  /* ---------- dialogs ---------- */
+  dialog{border:0;border-radius:14px;padding:0;width:min(440px,calc(100vw - 24px));box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(15,17,20,.35)}
+  .dlg{padding:18px}
+  .dlg h4{margin:0 0 2px;font-size:16px}
+  .dlg .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+  .dlg textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;min-height:92px;resize:vertical;line-height:1.45}
+  .dlg .row{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .dlg .row label{font-size:12px;color:var(--muted);min-width:42px}
+  .stat button{min-width:68px}
+  .stat button[data-s="1"].on{background:#f5cf00;color:#3b3000}
+  .stat button[data-s="2"].on{background:var(--done)}
+  .prog{display:flex;align-items:center;gap:6px}
+  .prog input{width:64px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;text-align:right}
+  .dlg .actions{display:flex;justify-content:space-between;margin-top:16px;gap:8px}
+  .dlg .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;
+    padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+
+  @media (max-width:860px){
+    .cards.q{grid-template-columns:repeat(2,1fr)}
+    .cards.m{grid-template-columns:repeat(3,1fr)}
+    .cards.w{grid-template-columns:1fr}
+  }
+  @media (max-width:520px){
+    .cards.m{grid-template-columns:repeat(2,1fr)}
+    .bar{gap:6px}
+  }
+  @media print{
+    header,.toolbar,.block-chips,.hint,nav{display:none!important}
+    body{background:#fff}
+    main{max-width:none;padding:0}
+    section.view{display:none!important}
+    #v-grid{display:block!important}
+    .board{max-width:none}
+    .board.single{grid-template-columns:repeat(3,1fr)}
+    .board.single .block{display:grid}
+    .cell{font-size:9px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .block{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="brand">만다라트</span>
+    <select id="yearSel" aria-label="연도 선택"></select>
+    <button class="btn" id="newYearBtn">+ 새 연도</button>
+    <span class="spacer"></span>
+    <div class="menu" id="menu">
+      <button class="btn" id="menuBtn">더보기 ▾</button>
+      <div class="menu-list">
+        <button data-act="paste">구글 시트에서 붙여넣기</button>
+        <button data-act="export">백업 파일로 내보내기 (JSON)</button>
+        <button data-act="import">백업 파일 불러오기</button>
+        <button data-act="print">인쇄 / PDF 저장</button>
+        <button data-act="delete">이 연도 삭제</button>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button data-tab="grid" class="on">만다라트</button>
+    <button data-tab="plan">분기·월·주간 계획</button>
+    <button data-tab="list">달성률·모아보기</button>
+  </nav>
+</header>
+
+<main>
+  <section class="view on" id="v-grid">
+    <div class="toolbar">
+      <div class="legend">
+        <span><i style="background:#fff"></i>예정</span>
+        <span><i style="background:var(--prog)"></i>진행중</span>
+        <span><i style="background:var(--done)"></i>완료</span>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button data-mode="all" class="on">전체 보기</button>
+        <button data-mode="block">블록 보기</button>
+      </div>
+      <span class="spacer"></span>
+      <span class="overall" id="overall"></span>
+    </div>
+    <div class="block-chips" id="blockChips"></div>
+    <div class="board" id="board"></div>
+    <p class="hint">칸을 누르면 바로 글자를 고칠 수 있어요 (Esc 취소, Ctrl+Enter 완료). 왼쪽 위 ● 는 상태 변경, ⋯ 는 진척 +1 등 자세히 편집이에요. 가운데 세부 목표와 바깥 블록 중심이 같은 내용이면 한쪽을 고칠 때 같이 바뀌어요.</p>
+  </section>
+
+  <section class="view" id="v-plan">
+    <h2>분기별 계획</h2>
+    <div class="cards q" id="quarters"></div>
+    <h2>월별 계획</h2>
+    <div class="cards m" id="months"></div>
+    <h2>주간 계획</h2>
+    <div class="weeknav">
+      <button class="btn" id="wPrev">◀</button>
+      <strong id="wLabel"></strong>
+      <button class="btn" id="wNext">▶</button>
+      <button class="btn" id="wToday">이번 주</button>
+    </div>
+    <div class="card" id="weekGoals" style="margin-bottom:10px"></div>
+    <div class="cards w" id="week"></div>
+  </section>
+
+  <section class="view" id="v-list">
+    <div class="chips" id="filterChips">
+      <button data-f="all" class="on">전체</button>
+      <button data-f="1">진행중</button>
+      <button data-f="0">미진행</button>
+      <button data-f="2">완료</button>
+      <button data-f="read">독서</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="groups" id="groups"></div>
+  </section>
+</main>
+
+<dialog id="editor">
+  <form method="dialog" class="dlg" id="editorForm">
+    <h4 id="edTitle"></h4>
+    <div class="sub" id="edSub"></div>
+    <textarea id="edText" placeholder="내용을 입력하세요 (줄바꿈 가능)"></textarea>
+    <div class="row" id="edStatRow">
+      <label>상태</label>
+      <div class="seg stat" id="edStat">
+        <button type="button" data-s="0">예정</button>
+        <button type="button" data-s="1">진행중</button>
+        <button type="button" data-s="2">완료</button>
+      </div>
+    </div>
+    <div class="row" id="edProgRow">
+      <label>진척</label>
+      <div class="prog">
+        <button type="button" class="btn" id="edMinus">−</button>
+        <input id="edCur" inputmode="numeric"> / <span id="edTarget"></span>
+        <button type="button" class="btn" id="edPlus">+1</button>
+      </div>
+    </div>
+    <div class="note" id="edNote">내용에 <b>(3/10)</b>처럼 쓰면 진척도 막대와 +1 버튼이 생겨요.</div>
+    <div class="actions">
+      <button type="button" class="btn" id="edClear">비우기</button>
+      <span>
+        <button type="button" class="btn" id="edCancel">취소</button>
+        <button type="submit" class="btn primary" id="edSave">저장</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pasteDlg">
+  <form method="dialog" class="dlg">
+    <h4>구글 시트에서 붙여넣기</h4>
+    <div class="sub">시트에서 만다라트 9×9 칸(예: A1:I9)을 복사해 아래에 붙여넣으세요.</div>
+    <textarea id="pasteText" style="min-height:160px" placeholder="여기에 Ctrl+V"></textarea>
+    <div class="note">현재 연도의 만다라트 81칸을 덮어써요. 계획 탭의 내용은 그대로 남아요. 칸에 <b>完</b>이 있으면 완료로 표시해요.</div>
+    <div class="actions">
+      <span></span>
+      <span>
+        <button type="button" class="btn" id="pasteCancel">취소</button>
+        <button type="button" class="btn primary" id="pasteApply">적용</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="fileIn" accept="application/json,.json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= constants ================= */
+const KEY = 'mandalart.v1';
+// 시트에서 쓰던 테마 색 (블록 위치 기준, 4 = 가운데)
+const PALETTE = {0:'#eaf1dd',1:'#e5dfec',2:'#f2dbdb',3:'#fde9d9',5:'#dbe5f1',6:'#daeef3',7:'#ececec',8:'#ddd9c3'};
+const ACCENT  = {0:'#8aa84f',1:'#8e74b8',2:'#c46466',3:'#e08b45',5:'#5683bd',6:'#3f9bb1',7:'#8a8a8a',8:'#9c8c55'};
+const TINT    = {0:'#f6f9f0',1:'#f4f1f8',2:'#faeeee',3:'#fef5ee',5:'#eef3f9',6:'#edf7f9',7:'#f6f6f6',8:'#efede3'};
+const STATUS_NAMES = ['예정','진행중','완료'];
+const DAY_NAMES = ['월','화','수','목','금','토','일'];
+const READ_RE = /(책|서적|권\b|권 |권\n|권$|읽기|완독)/;
+
+const it = (t, s=0) => ({t, s});
+
+/* ================= model ================= */
+const blankCells = () => Array.from({length:9}, () => Array.from({length:9}, () => it('')));
+const blankPlans = () => ({
+  quarters:{1:[],2:[],3:[],4:[]},
+  months:Object.fromEntries(Array.from({length:12},(_,i)=>[i+1,[]])),
+  weeks:{}
+});
+const blankYear = () => ({cells:blankCells(), ...blankPlans()});
+const rc2bp = (r,c) => [Math.floor(r/3)*3 + Math.floor(c/3), (r%3)*3 + (c%3)];
+const isGoal = (b,p) => b===4 && p===4;
+const isTheme = (b,p) => !isGoal(b,p) && (b===4 || p===4);
+const isAction = (b,p) => b!==4 && p!==4;
+const themeIdx = (b,p) => b===4 ? p : b;   // 어느 테마(블록) 소속인지
+
+function cellsFromRows(rows, status){
+  const cells = blankCells();
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    const [b,p] = rc2bp(r,c);
+    const t = String((rows[r]||[])[c] ?? '').replace(/\r/g,'').trim();
+    let s = 0;
+    if(isAction(b,p)){
+      if(status) s = ({'.':0,y:1,g:2})[status[r][c]] || 0;
+      else if(/完/.test(t)) s = 2;
+    }
+    cells[b][p] = it(t, s);
+  }
+  return cells;
+}
+function seedData(){
+  const y = String(new Date().getFullYear());
+  return {cur:y, years:{[y]:blankYear()}};
+}
+
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)); } catch(e) { data = null; }
+if(!data || !data.years || !Object.keys(data.years).length) data = seedData();
+if(!data.years[data.cur]) data.cur = Object.keys(data.years).sort().pop();
+
+const Y = () => data.years[data.cur];
+let saveTimer;
+let warned = false;
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>{
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch(e){ if(!warned){ warned = true; toast('이 환경에서는 자동 저장이 안 돼요. 더보기 → 백업 파일로 내보내기를 써 주세요'); } }
+}, 150); }
+
+/* ================= progress parsing ================= */
+// "(3/10)", "112/350일", "35만/50만" → 마지막으로 나온 a/b 를 진척도로 사용
+const PROG_RE = /(\d[\d,]*)(\s*만)?\s*\/\s*(\d[\d,]*)(\s*만)?/g;
+function progressOf(t){
+  const ms = [...(t||'').matchAll(PROG_RE)];
+  if(!ms.length) return null;
+  const m = ms[ms.length-1];
+  const cur = +m[1].replace(/,/g,''), target = +m[3].replace(/,/g,'');
+  if(!target || cur > target*10) return null;
+  return {cur, target, pct:Math.max(0,Math.min(1,cur/target)), m};
+}
+function setProgress(t, n){
+  const p = progressOf(t); if(!p) return t;
+  const m = p.m, start = m.index;
+  return t.slice(0,start) + String(Math.max(0,n)) + t.slice(start + m[1].length);
+}
+
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if(cls) e.className = cls; if(txt!=null) e.textContent = txt; return e; };
+const firstLine = t => (t||'').split('\n')[0].trim();
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),1600); }
+function sizeClass(t){ const n=(t||'').replace(/\s/g,'').length, lines=(t||'').split('\n').length; return (n>22||lines>4)?'xs':(n>13||lines>3)?'sm':''; }
+function themeTitle(i){ return firstLine(Y().cells[4][i].t) || firstLine(Y().cells[i][4].t) || `테마 ${i<4?i+1:i}`; }
+// 달성률: 완료=100%, 진척(a/b)이 있으면 그 비율, 그 외 0%
+function itemRate(c){ if(c.s===2) return 1; const pr=progressOf(c.t); return pr ? pr.pct : 0; }
+function blockRate(b){ const a=Y().cells[b].filter((x,p)=>p!==4 && x.t); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
+function overallRate(){ const a=[]; for(let b=0;b<9;b++) if(b!==4) Y().cells[b].forEach((x,p)=>{ if(p!==4 && x.t) a.push(x); }); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
+const pctTxt = r => Math.round(r*100)+'%';
+function blockStats(b){
+  const acts = Y().cells[b].filter((_,p)=>p!==4 && Y().cells[b][p].t);
+  return {total:acts.length, done:acts.filter(x=>x.s===2).length, doing:acts.filter(x=>x.s===1).length};
+}
+
+/* ================= grid view ================= */
+let mode = window.innerWidth < 640 ? 'block' : 'all';
+let selBlock = 4;
+function renderGrid(){
+  const board = $('#board'); board.innerHTML='';
+  board.classList.toggle('single', mode==='block');
+  $('#blockChips').style.display = mode==='block' ? 'flex' : 'none';
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
+  for(let b=0;b<9;b++){
+    const blk = el('div','block'+(b===selBlock?' sel':''));
+    blk.style.background = b===4 ? '#e9eaee' : TINT[b];
+    for(let p=0;p<9;p++){
+      const d = el('div','cell');
+      d.dataset.b=b; d.dataset.p=p;
+      const tx = el('div','txt');
+      tx.contentEditable = 'plaintext-only';
+      tx.spellcheck = false;
+      tx.dataset.ph = isGoal(b,p)?'핵심 목표':isTheme(b,p)?'세부 목표':'+';
+      tx.textContent = Y().cells[b][p].t;
+      d.appendChild(tx);
+      const tools = el('div','tools');
+      if(isAction(b,p)){ const sb=el('button','tool st','●'); sb.type='button'; sb.title='상태 바꾸기 (예정 → 진행중 → 완료)'; tools.appendChild(sb); }
+      const mb = el('button','tool more','⋯'); mb.type='button'; mb.title='자세히 편집 (진척 +1 등)'; tools.appendChild(mb);
+      d.appendChild(tools);
+      blk.appendChild(d);
+    }
+    board.appendChild(blk);
+  }
+  refreshGrid();
+}
+// 칸 DOM은 그대로 두고 색·진척 막대·배지·통계만 다시 그림 (편집 중 포커스 유지)
+function decorate(d){
+  const b=+d.dataset.b, p=+d.dataset.p, c=Y().cells[b][p];
+  d.querySelectorAll('.pbar,.badge').forEach(x=>x.remove());
+  d.className='cell'; d.style.background='';
+  if(!c.t) d.classList.add('empty');
+  const sc = sizeClass(c.t); if(sc) d.classList.add(sc);
+  if(isGoal(b,p)) d.classList.add('goal');
+  else if(isTheme(b,p)){
+    const ti = themeIdx(b,p);
+    d.classList.add('theme'); d.style.background = PALETTE[ti];
+    const r = blockRate(ti);
+    if(r!=null){ d.appendChild(el('span','badge',pctTxt(r))); const bar=el('div','pbar'); const sp=el('span'); sp.style.width=(r*100)+'%'; bar.appendChild(sp); d.appendChild(bar); }
+  } else {
+    if(c.s) d.classList.add('s'+c.s);
+    const pr = progressOf(c.t);
+    if(pr && c.s!==2){ const bar=el('div','pbar'); const sp=el('span'); sp.style.width=(pr.pct*100)+'%'; bar.appendChild(sp); d.appendChild(bar); }
+  }
+}
+function refreshGrid(){
+  document.querySelectorAll('#board .cell').forEach(decorate);
+  let allT=0, allD=0;
+  for(let b=0;b<9;b++) if(b!==4) for(let p=0;p<9;p++) if(p!==4 && Y().cells[b][p].t){ allT++; if(Y().cells[b][p].s===2) allD++; }
+  const goal = document.querySelector('#board .cell[data-b="4"][data-p="4"]');
+  const R = overallRate();
+  if(goal && R!=null) goal.appendChild(el('span','badge','달성률 '+pctTxt(R)));
+  $('#overall').innerHTML = R!=null ? `달성률 <b>${pctTxt(R)}</b><span class="meter"><span style="width:${R*100}%"></span></span> · 완료 <b>${allD}</b>/${allT} · 진행중 <b>${countStatus(1)}</b>` : '';
+  const chips = $('#blockChips'); chips.innerHTML='';
+  [0,1,2,3,4,5,6,7,8].forEach(b=>{
+    const btn = el('button', b===selBlock?'on':'', b===4 ? '★ 핵심' : themeTitle(b));
+    if(b!==4) btn.style.background = PALETTE[b];
+    btn.onclick=()=>{ selBlock=b; renderGrid(); };
+    chips.appendChild(btn);
+  });
+}
+function countStatus(s){ let n=0; for(let b=0;b<9;b++) if(b!==4) for(let p=0;p<9;p++) if(p!==4 && Y().cells[b][p].t && Y().cells[b][p].s===s) n++; return n; }
+
+// 텍스트 저장 + 세부 목표 연동 (공통)
+function setCellText(b,p,nt){
+  const cells = Y().cells, old = cells[b][p].t;
+  if(old===nt) return null;
+  cells[b][p].t = nt;
+  if(isAction(b,p) && !nt) cells[b][p].s = 0;
+  if(isTheme(b,p)){
+    const [ob,op] = b===4 ? [p,4] : [4,b];
+    const other = cells[ob][op];
+    if(!other.t || other.t===old){ other.t = nt; return [ob,op]; }
+  }
+  return null;
+}
+
+const board = $('#board');
+board.addEventListener('click', e=>{
+  const d = e.target.closest('.cell'); if(!d) return;
+  const b=+d.dataset.b, p=+d.dataset.p;
+  if(e.target.closest('.st')){
+    const c = Y().cells[b][p]; if(!c.t) return;
+    c.s = ((c.s||0)+1)%3; save(); refreshGrid(); renderList();
+    toast(STATUS_NAMES[c.s]); return;
+  }
+  if(e.target.closest('.more')){ openEditor(b,p); return; }
+  const tx = d.querySelector('.txt');
+  if(document.activeElement!==tx){ tx.focus(); placeCaretEnd(tx); }
+});
+function placeCaretEnd(n){ const r=document.createRange(); r.selectNodeContents(n); r.collapse(false); const s=getSelection(); s.removeAllRanges(); s.addRange(r); }
+board.addEventListener('focusin', e=>{ const tx=e.target.closest('.txt'); if(tx) tx.dataset.orig = tx.innerText; });
+board.addEventListener('keydown', e=>{
+  const tx=e.target.closest('.txt'); if(!tx) return;
+  if(e.key==='Escape'){ tx.textContent = tx.dataset.orig ?? ''; tx.blur(); }
+  if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); tx.blur(); }
+});
+board.addEventListener('input', e=>{
+  const tx=e.target.closest('.txt'); if(!tx) return;
+  const d=tx.parentElement; d.classList.toggle('empty', !tx.innerText.trim());
+});
+board.addEventListener('focusout', e=>{
+  const tx=e.target.closest('.txt'); if(!tx) return;
+  const d=tx.parentElement, b=+d.dataset.b, p=+d.dataset.p;
+  const nt = tx.innerText.replace(/ /g,' ').replace(/\s+$/,'');
+  if(tx.innerText!==nt) tx.textContent = nt;
+  const linked = setCellText(b,p,nt);
+  if(linked){ const o=board.querySelector(`.cell[data-b="${linked[0]}"][data-p="${linked[1]}"] .txt`); if(o) o.textContent = Y().cells[linked[0]][linked[1]].t; }
+  save(); refreshGrid(); renderList();
+});
+$('#modeSeg').addEventListener('click', e=>{ const m=e.target.dataset.mode; if(m){ mode=m; renderGrid(); } });
+
+/* ================= editor ================= */
+let edPos = null, edStatus = 0;
+function openEditor(b,p){
+  edPos=[b,p];
+  const c = Y().cells[b][p];
+  $('#edTitle').textContent = isGoal(b,p) ? '핵심 목표' : isTheme(b,p) ? '세부 목표' : themeTitle(b) + ' · 실천 과제';
+  $('#edSub').textContent = isGoal(b,p) ? '만다라트 한가운데 들어갈 올해의 목표' :
+    isTheme(b,p) ? (b===4 ? '바깥 블록 중심 칸이 같은 내용이면 함께 바뀌어요' : '가운데 블록의 같은 칸이 같은 내용이면 함께 바뀌어요') : '';
+  $('#edText').value = c.t;
+  edStatus = c.s||0;
+  $('#edStatRow').style.display = isAction(b,p) ? '' : 'none';
+  syncEditorUI();
+  $('#editor').showModal();
+  setTimeout(()=>{ const ta=$('#edText'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 0);
+}
+function syncEditorUI(){
+  document.querySelectorAll('#edStat button').forEach(b=>b.classList.toggle('on', +b.dataset.s===edStatus));
+  const pr = edPos && isAction(...edPos) ? progressOf($('#edText').value) : null;
+  $('#edProgRow').style.display = pr ? '' : 'none';
+  $('#edNote').style.display = (!pr && edPos && isAction(...edPos)) ? '' : 'none';
+  if(pr){ if(document.activeElement!==$('#edCur')) $('#edCur').value = pr.cur; $('#edTarget').textContent = pr.target; }
+}
+$('#edText').addEventListener('input', syncEditorUI);
+$('#edStat').addEventListener('click', e=>{ const s=e.target.dataset.s; if(s!=null){ edStatus=+s; syncEditorUI(); } });
+function bump(delta, abs){
+  const ta=$('#edText'); const pr=progressOf(ta.value); if(!pr) return;
+  const n = abs!=null ? abs : pr.cur+delta;
+  ta.value = setProgress(ta.value, n);
+  const np = progressOf(ta.value);
+  if(np && np.cur>=np.target) edStatus = 2; else if(np && np.cur>0 && edStatus===0) edStatus = 1;
+  $('#edCur').value = np ? np.cur : n;
+  syncEditorUI();
+}
+$('#edPlus').onclick = ()=>bump(1);
+$('#edMinus').onclick = ()=>bump(-1);
+$('#edCur').addEventListener('change', e=>{ const n=parseInt(e.target.value,10); if(!isNaN(n)) bump(0,n); });
+$('#edCancel').onclick = ()=>$('#editor').close();
+$('#edClear').onclick = ()=>{ $('#edText').value=''; edStatus=0; syncEditorUI(); };
+$('#edText').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); $('#editorForm').requestSubmit(); } });
+$('#editorForm').addEventListener('submit', ()=>{
+  const [b,p] = edPos;
+  setCellText(b,p,$('#edText').value.replace(/\s+$/,''));
+  Y().cells[b][p].s = isAction(b,p) && Y().cells[b][p].t ? edStatus : 0;
+  save(); renderAll();
+});
+
+/* ================= plans view ================= */
+function itemList(arr, placeholder){
+  const wrap = el('div');
+  const ul = el('ul','items');
+  arr.forEach((x,i)=>{
+    const li = el('li', x.s?'s'+x.s:'');
+    const dot = el('button','dot'+(x.s?' s'+x.s:'')); dot.title = STATUS_NAMES[x.s||0]+' (눌러서 변경)';
+    dot.onclick = ()=>{ x.s = ((x.s||0)+1)%3; save(); renderPlans(); renderList(); };
+    const ta = el('textarea','txt'); ta.rows=1; ta.value=x.t;
+    const fit = ()=>{ if(!ta.offsetParent) return; ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
+    ta.addEventListener('input', ()=>{ x.t=ta.value; fit(); save(); });
+    ta.addEventListener('blur', ()=>{ if(!x.t.trim()){ arr.splice(arr.indexOf(x),1); save(); renderPlans(); } });
+    requestAnimationFrame(fit);
+    const del = el('button','del','×'); del.title='삭제';
+    del.onclick = ()=>{ arr.splice(i,1); save(); renderPlans(); };
+    li.append(dot, ta, del); ul.appendChild(li);
+  });
+  const add = el('input','add'); add.placeholder = placeholder || '+ 추가 (Enter)';
+  add.addEventListener('keydown', e=>{
+    if(e.key==='Enter' && !e.isComposing && add.value.trim()){
+      arr.push(it(add.value.trim())); save();
+      const key = add.dataset.key; renderPlans();
+      const again = document.querySelector(`.add[data-key="${key}"]`); if(again) again.focus();
+    }
+  });
+  wrap.append(ul, add);
+  return {wrap, add};
+}
+function planCard(title, sub, arr, key, extraCls){
+  const card = el('div','card'+(extraCls?' '+extraCls:''));
+  const h = el('h3'); h.append(el('span',null,title));
+  const done = arr.filter(x=>x.s===2).length;
+  h.append(el('small',null, sub ?? (arr.length?`${done}/${arr.length} · ${Math.round(done/arr.length*100)}%`:'')));
+  const {wrap, add} = itemList(arr);
+  add.dataset.key = key;
+  card.append(h, wrap);
+  return card;
+}
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function mondayOf(d){ const x=new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd=(x.getDay()+6)%7; x.setDate(x.getDate()-wd); return x; }
+function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function defaultWeek(){
+  const now = new Date();
+  if(String(now.getFullYear())===data.cur) return ymd(mondayOf(now));
+  const keys = Object.keys(Y().weeks).sort();
+  if(keys.length) return keys[keys.length-1];
+  return ymd(mondayOf(new Date(+data.cur,0,1)));
+}
+let weekKey = null;
+function renderPlans(){
+  const y = Y(), now = new Date(), sameYear = String(now.getFullYear())===data.cur;
+  const curQ = Math.floor(now.getMonth()/3)+1, curM = now.getMonth()+1;
+  const qs = $('#quarters'); qs.innerHTML='';
+  for(let q=1;q<=4;q++) qs.appendChild(planCard(`${q}분기`, null, y.quarters[q] ||= [], 'q'+q, sameYear && q===curQ ? 'now':''));
+  const ms = $('#months'); ms.innerHTML='';
+  for(let m=1;m<=12;m++) ms.appendChild(planCard(`${m}월`, null, y.months[m] ||= [], 'm'+m, sameYear && m===curM ? 'now':''));
+
+  if(!weekKey) weekKey = defaultWeek();
+  const mon = parseYmd(weekKey), sun = new Date(mon); sun.setDate(sun.getDate()+6);
+  $('#wLabel').textContent = `${mon.getFullYear()}.${pad(mon.getMonth()+1)}.${pad(mon.getDate())} ~ ${pad(sun.getMonth()+1)}.${pad(sun.getDate())}`;
+  const w = y.weeks[weekKey] ||= {goals:[], days:[[],[],[],[],[],[],[]]};
+  const g = $('#weekGoals'); g.innerHTML='';
+  const gh = el('h3'); gh.append(el('span',null,'이번 주 목표 · 습관'), el('small',null, w.goals.length?`${w.goals.filter(x=>x.s===2).length}/${w.goals.length} · ${Math.round(w.goals.filter(x=>x.s===2).length/w.goals.length*100)}%`:''));
+  const gl = itemList(w.goals); gl.add.dataset.key='wg';
+  g.append(gh, gl.wrap);
+  const wk = $('#week'); wk.innerHTML='';
+  const today = ymd(now);
+  for(let i=0;i<7;i++){
+    const d = new Date(mon); d.setDate(d.getDate()+i);
+    const card = planCard(`${d.getMonth()+1}/${d.getDate()} ${DAY_NAMES[i]}`, '', w.days[i] ||= [], 'd'+i, ymd(d)===today?'today':'');
+    wk.appendChild(card);
+  }
+}
+function cleanupWeek(){ const w=Y().weeks[weekKey]; if(w && !w.goals.length && w.days.every(d=>!d.length)) delete Y().weeks[weekKey]; }
+function shiftWeek(n){ cleanupWeek(); const d=parseYmd(weekKey); d.setDate(d.getDate()+7*n); weekKey=ymd(d); renderPlans(); save(); }
+$('#wPrev').onclick=()=>shiftWeek(-1);
+$('#wNext').onclick=()=>shiftWeek(1);
+$('#wToday').onclick=()=>{ cleanupWeek(); weekKey=ymd(mondayOf(new Date())); renderPlans(); save(); };
+
+/* ================= list view ================= */
+let filter = 'all';
+function renderList(){
+  const groups = $('#groups'); groups.innerHTML='';
+  const sum = $('#summary'); sum.innerHTML='';
+  const R = overallRate();
+  const big = el('div','sum-big'); big.append(el('div','sum-label',`${data.cur}년 전체 달성률`), el('div','sum-num', R==null?'-':pctTxt(R)));
+  const bars = el('div','sum-bars');
+  [0,1,2,3,5,6,7,8].forEach(b=>{
+    const r = blockRate(b); if(r==null) return;
+    const row = el('div','sum-row');
+    const track = el('div','sum-track'); const fill = el('span'); fill.style.width=(r*100)+'%'; fill.style.background=ACCENT[b]; track.appendChild(fill);
+    row.append(el('span','sum-name',themeTitle(b)), track, el('span','sum-pct',pctTxt(r)));
+    bars.appendChild(row);
+  });
+  sum.append(big, bars);
+  const order = [0,1,2,3,5,6,7,8];
+  order.forEach(b=>{
+    const cells = Y().cells[b];
+    const items = [];
+    cells.forEach((c,p)=>{ if(p!==4 && c.t) items.push({c,p}); });
+    const shown = items.filter(({c})=> filter==='all' ? true : filter==='read' ? READ_RE.test(c.t) : c.s===+filter);
+    if(filter!=='all' && !shown.length) return;
+    const st = blockStats(b);
+    const g = el('div','group');
+    const h = el('div','group-h'); h.style.background = PALETTE[b];
+    const br = blockRate(b);
+    h.append(el('span',null, themeTitle(b)), el('small',null, st.total?`달성률 ${pctTxt(br)} · 완료 ${st.done}/${st.total}`:''));
+    const ul = el('ul');
+    if(!shown.length) ul.appendChild(el('li','none','아직 실천 과제가 없어요. 만다라트에서 칸을 눌러 추가하세요.'));
+    shown.forEach(({c,p})=>{
+      const li = el('li', c.s?'s'+c.s:'');
+      const dot = el('span','dot'+(c.s?' s'+c.s:''));
+      const t = el('span','t', c.t.replace(/\n/g,' '));
+      li.append(dot, t);
+      const pr = progressOf(c.t);
+      if(pr){ const mini=el('span','mini'); const sp=el('span'); sp.style.width=(pr.pct*100)+'%'; mini.appendChild(sp); li.append(mini, el('span','frac',`${Math.round(pr.pct*100)}%`)); }
+      li.onclick = ()=>openEditor(b,p);
+      ul.appendChild(li);
+    });
+    g.append(h, ul); groups.appendChild(g);
+  });
+  if(!groups.children.length) groups.appendChild(el('p','hint','해당하는 항목이 없어요.'));
+}
+$('#filterChips').addEventListener('click', e=>{
+  const f=e.target.dataset.f; if(f==null) return; filter=f;
+  document.querySelectorAll('#filterChips button').forEach(b=>b.classList.toggle('on', b.dataset.f===f));
+  renderList();
+});
+
+/* ================= tabs, years, menu ================= */
+document.querySelector('nav.tabs').addEventListener('click', e=>{
+  const t = e.target.dataset.tab; if(!t) return;
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+t));
+  if(t==='plan') renderPlans();
+});
+function renderYears(){
+  const sel = $('#yearSel'); sel.innerHTML='';
+  Object.keys(data.years).sort().forEach(y=>{ const o=el('option',null,y+'년'); o.value=y; if(y===data.cur) o.selected=true; sel.appendChild(o); });
+}
+$('#yearSel').onchange = e=>{ data.cur = e.target.value; weekKey=null; save(); renderAll(); };
+$('#newYearBtn').onclick = ()=>{
+  const years = Object.keys(data.years).map(Number);
+  const suggest = String(Math.max(new Date().getFullYear()+ (new Date().getMonth()>=10?1:0), ...years.map(y=>y+1)));
+  const y = (prompt('새로 만들 연도를 입력하세요', suggest)||'').trim();
+  if(!y) return;
+  if(!/^\d{4}$/.test(y)) return alert('4자리 연도로 입력해 주세요.');
+  if(data.years[y]) { data.cur=y; weekKey=null; save(); renderAll(); return; }
+  const ny = blankYear();
+  if(confirm(`${data.cur}년의 핵심 목표와 세부 목표 8개를 ${y}년에 가져올까요?\n(실천 과제와 계획은 비워 둡니다)`)){
+    const src = Y().cells;
+    for(let p=0;p<9;p++){ ny.cells[4][p] = it(src[4][p].t); if(p!==4) ny.cells[p][4] = it(src[p][4].t); }
+    ny.cells[4][4].t = ny.cells[4][4].t.replace(data.cur, y);
+  }
+  data.years[y] = ny; data.cur = y; weekKey=null; save(); renderAll(); toast(`${y}년 만다라트를 만들었어요`);
+};
+const menu = $('#menu');
+$('#menuBtn').onclick = e=>{ e.stopPropagation(); menu.classList.toggle('open'); };
+document.addEventListener('click', ()=>menu.classList.remove('open'));
+menu.querySelector('.menu-list').addEventListener('click', e=>{
+  const a = e.target.dataset.act; if(!a) return;
+  menu.classList.remove('open');
+  if(a==='paste'){ $('#pasteText').value=''; $('#pasteDlg').showModal(); }
+  if(a==='export'){
+    const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const u = URL.createObjectURL(blob); const l = el('a'); l.href=u; l.download=`mandalart-${ymd(new Date())}.json`; l.click(); URL.revokeObjectURL(u);
+  }
+  if(a==='import') $('#fileIn').click();
+  if(a==='print'){ document.querySelector('nav.tabs [data-tab=grid]').click(); setTimeout(()=>window.print(),50); }
+  if(a==='delete'){
+    if(Object.keys(data.years).length<2) return alert('연도가 하나뿐이라 삭제할 수 없어요.');
+    if(!confirm(`${data.cur}년 만다라트와 계획을 모두 삭제할까요? 되돌릴 수 없어요.`)) return;
+    delete data.years[data.cur]; data.cur = Object.keys(data.years).sort().pop(); weekKey=null; save(); renderAll();
+  }
+});
+$('#fileIn').onchange = async e=>{
+  const f = e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if(!d.years || typeof d.years!=='object') throw 0;
+    if(!confirm('지금 데이터를 백업 파일 내용으로 바꿀까요?')) return;
+    data = d; if(!data.years[data.cur]) data.cur = Object.keys(data.years).sort().pop();
+    weekKey=null; save(); renderAll(); toast('불러왔어요');
+  }catch(_){ alert('만다라트 백업 파일이 아니에요.'); }
+};
+
+/* paste from Google Sheets (TSV, 셀 안 줄바꿈은 따옴표로 감싸져 옴) */
+function parseTSV(s){
+  const rows=[]; let row=[], f='', q=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(q){ if(ch==='"'){ if(s[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"' && f==='') q=true;
+    else if(ch==='\t'){ row.push(f); f=''; }
+    else if(ch==='\n'){ row.push(f); rows.push(row); row=[]; f=''; }
+    else if(ch!=='\r') f+=ch;
+  }
+  if(f!=='' || row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+$('#pasteCancel').onclick = ()=>$('#pasteDlg').close();
+$('#pasteApply').onclick = ()=>{
+  const rows = parseTSV($('#pasteText').value).filter(r=>r.some(x=>x.trim()));
+  if(rows.length<9 || rows.slice(0,9).some(r=>r.length<9)) return alert(`9×9 칸이 필요해요. 지금은 ${rows.length}줄이에요.\n시트에서 만다라트 81칸 전체를 선택해 복사해 주세요.`);
+  Y().cells = cellsFromRows(rows.slice(0,9).map(r=>r.slice(0,9)));
+  $('#pasteDlg').close(); save(); renderAll(); toast('시트 내용을 가져왔어요');
+};
+
+/* ================= boot ================= */
+function renderAll(){ renderYears(); renderGrid(); renderPlans(); renderList(); }
+renderAll();
+save();
+})();
+</script>
+</body>
+</html>
