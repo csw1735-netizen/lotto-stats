@@ -1,5 +1,5 @@
 // 만다라트 오프라인 지원: 앱 파일을 캐시해 두고, 온라인이면 최신 버전을 받아 캐시를 갱신한다.
-const CACHE = 'mandalart-v1';
+const CACHE = 'mandalart-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'];
 
