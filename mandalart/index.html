@@ -368,11 +368,12 @@ const blankPlans = () => ({
   weeks:{}
 });
 const blankYear = (size=32) => ({size, cells:blankCells(), ...blankPlans()});
-// 32칸: 세부 목표 4개(위·왼쪽·오른쪽·아래) × 실천 과제 8개, 십자 모양 / 64칸: 기본 9×9
+// 32칸: 세부 목표 8개 × 실천 과제 4개 (각 블록에서 세부 목표의 위·왼쪽·오른쪽·아래) / 64칸: 기본 9×9
 const CORNERS = [0,2,6,8];
 const sizeOf = () => Y().size===32 ? 32 : 64;
-const activeThemes = () => sizeOf()===32 ? [1,3,5,7] : [0,1,2,3,5,6,7,8];
-const isOff = (b,p) => sizeOf()===32 && (CORNERS.includes(b) || (b===4 && CORNERS.includes(p)));
+const activeThemes = () => [0,1,2,3,5,6,7,8];
+const isOff = (b,p) => sizeOf()===32 && b!==4 && CORNERS.includes(p);
+const isActP = p => p!==4 && !(sizeOf()===32 && CORNERS.includes(p));   // 실천 과제 위치인지
 const rc2bp = (r,c) => [Math.floor(r/3)*3 + Math.floor(c/3), (r%3)*3 + (c%3)];
 const isGoal = (b,p) => b===4 && p===4;
 const isTheme = (b,p) => !isGoal(b,p) && (b===4 || p===4);
@@ -437,11 +438,11 @@ function sizeClass(t){ const n=(t||'').replace(/\s/g,'').length, lines=(t||'').s
 function themeTitle(i){ return firstLine(Y().cells[4][i].t) || firstLine(Y().cells[i][4].t) || `테마 ${activeThemes().indexOf(i)+1}`; }
 // 달성률: 완료=100%, 진척(a/b)이 있으면 그 비율, 그 외 0%
 function itemRate(c){ if(c.s===2) return 1; const pr=progressOf(c.t); return pr ? pr.pct : 0; }
-function blockRate(b){ const a=Y().cells[b].filter((x,p)=>p!==4 && x.t); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
-function overallRate(){ const a=[]; for(const b of activeThemes()) Y().cells[b].forEach((x,p)=>{ if(p!==4 && x.t) a.push(x); }); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
+function blockRate(b){ const a=Y().cells[b].filter((x,p)=>isActP(p) && x.t); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
+function overallRate(){ const a=[]; for(const b of activeThemes()) Y().cells[b].forEach((x,p)=>{ if(isActP(p) && x.t) a.push(x); }); return a.length ? a.reduce((n,x)=>n+itemRate(x),0)/a.length : null; }
 const pctTxt = r => Math.round(r*100)+'%';
 function blockStats(b){
-  const acts = Y().cells[b].filter((_,p)=>p!==4 && Y().cells[b][p].t);
+  const acts = Y().cells[b].filter((_,p)=>isActP(p) && Y().cells[b][p].t);
   return {total:acts.length, done:acts.filter(x=>x.s===2).length, doing:acts.filter(x=>x.s===1).length};
 }
 
@@ -500,7 +501,7 @@ function decorate(d){
 function refreshGrid(){
   document.querySelectorAll('#board .cell:not(.off)').forEach(decorate);
   let allT=0, allD=0;
-  for(const b of activeThemes()) for(let p=0;p<9;p++) if(p!==4 && Y().cells[b][p].t){ allT++; if(Y().cells[b][p].s===2) allD++; }
+  for(const b of activeThemes()) for(let p=0;p<9;p++) if(isActP(p) && Y().cells[b][p].t){ allT++; if(Y().cells[b][p].s===2) allD++; }
   const goal = document.querySelector('#board .cell[data-b="4"][data-p="4"]');
   const R = overallRate();
   if(goal && R!=null) goal.appendChild(el('span','badge','달성률 '+pctTxt(R)));
@@ -513,7 +514,7 @@ function refreshGrid(){
     chips.appendChild(btn);
   });
 }
-function countStatus(s){ let n=0; for(const b of activeThemes()) for(let p=0;p<9;p++) if(p!==4 && Y().cells[b][p].t && Y().cells[b][p].s===s) n++; return n; }
+function countStatus(s){ let n=0; for(const b of activeThemes()) for(let p=0;p<9;p++) if(isActP(p) && Y().cells[b][p].t && Y().cells[b][p].s===s) n++; return n; }
 
 // 텍스트 저장 + 세부 목표 연동 (공통)
 function setCellText(b,p,nt){
@@ -565,10 +566,10 @@ board.addEventListener('focusout', e=>{
 $('#sizeSeg').addEventListener('click', e=>{
   const n=+e.target.dataset.size; if(!n || n===sizeOf()) return;
   if(n===32){
-    const hidden = CORNERS.some(b=>Y().cells[b].some(c=>c.t)) || CORNERS.some(p=>Y().cells[4][p].t);
-    if(hidden && !confirm('32칸으로 바꾸면 세부 목표 4개(대각선 블록)가 숨겨져요.\n내용은 지워지지 않고, 다시 64칸으로 바꾸면 그대로 보여요. 바꿀까요?')) return;
+    const hidden = activeThemes().some(b=>CORNERS.some(p=>Y().cells[b][p].t));
+    if(hidden && !confirm('32칸으로 바꾸면 각 블록의 모서리 실천 과제 4칸이 숨겨져요.\n내용은 지워지지 않고, 다시 64칸으로 바꾸면 그대로 보여요. 바꿀까요?')) return;
   }
-  Y().size = n; save(); renderAll(); toast(n===32 ? '32칸 (세부 목표 4개 × 과제 8개)' : '64칸 (세부 목표 8개 × 과제 8개)');
+  Y().size = n; save(); renderAll(); toast(n===32 ? '32칸 (세부 목표 8개 × 과제 4개)' : '64칸 (세부 목표 8개 × 과제 8개)');
 });
 $('#modeSeg').addEventListener('click', e=>{ const m=e.target.dataset.mode; if(m){ mode=m; renderGrid(); } });
 
@@ -718,7 +719,7 @@ function renderList(){
   order.forEach(b=>{
     const cells = Y().cells[b];
     const items = [];
-    cells.forEach((c,p)=>{ if(p!==4 && c.t) items.push({c,p}); });
+    cells.forEach((c,p)=>{ if(isActP(p) && c.t) items.push({c,p}); });
     const shown = items.filter(({c})=> filter==='all' ? true : filter==='read' ? READ_RE.test(c.t) : c.s===+filter);
     if(filter!=='all' && !shown.length) return;
     const st = blockStats(b);
