@@ -407,10 +407,15 @@ if(!data.years[data.cur]) data.cur = Object.keys(data.years).sort().pop();
 const Y = () => data.years[data.cur];
 let saveTimer;
 let warned = false;
-function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>{
+function saveNow(){
+  clearTimeout(saveTimer); saveTimer = null;
   try { localStorage.setItem(KEY, JSON.stringify(data)); }
   catch(e){ if(!warned){ warned = true; toast('이 환경에서는 자동 저장이 안 돼요. 더보기 → 백업 파일로 내보내기를 써 주세요'); } }
-}, 150); }
+}
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+// 앱을 닫거나 다른 앱/탭으로 넘어갈 때 기다리지 않고 바로 저장
+window.addEventListener('pagehide', ()=>{ if(saveTimer) saveNow(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && saveTimer) saveNow(); });
 
 /* ================= progress parsing ================= */
 // "(3/10)", "112/350일", "35만/50만" → 마지막으로 나온 a/b 를 진척도로 사용
@@ -547,12 +552,17 @@ function placeCaretEnd(n){ const r=document.createRange(); r.selectNodeContents(
 board.addEventListener('focusin', e=>{ const tx=e.target.closest('.txt'); if(tx) tx.dataset.orig = tx.innerText; });
 board.addEventListener('keydown', e=>{
   const tx=e.target.closest('.txt'); if(!tx) return;
-  if(e.key==='Escape'){ tx.textContent = tx.dataset.orig ?? ''; tx.blur(); }
+  if(e.key==='Escape'){ tx.textContent = tx.dataset.orig ?? ''; tx.dispatchEvent(new Event('input',{bubbles:true})); tx.blur(); }
   if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); tx.blur(); }
 });
+// 글자를 칠 때마다 바로 저장 (세부 목표 짝 칸도 같은 내용이면 같이 바뀜)
 board.addEventListener('input', e=>{
   const tx=e.target.closest('.txt'); if(!tx) return;
-  const d=tx.parentElement; d.classList.toggle('empty', !tx.innerText.trim());
+  const d=tx.parentElement, b=+d.dataset.b, p=+d.dataset.p;
+  d.classList.toggle('empty', !tx.innerText.trim());
+  const linked = setCellText(b,p, tx.innerText.replace(/\u00a0/g,' ').replace(/\n$/,''));
+  if(linked){ const o=board.querySelector(`.cell[data-b="${linked[0]}"][data-p="${linked[1]}"] .txt`); if(o) o.textContent = Y().cells[linked[0]][linked[1]].t; }
+  save(); refreshGrid();
 });
 board.addEventListener('focusout', e=>{
   const tx=e.target.closest('.txt'); if(!tx) return;
